@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Année Mystère</title>
+<style>
+:root{--bg:#14101f;--panel:#1f1930;--line:#352c4d;--ink:#f4f0ff;--mute:#a79fc0;--a:#ff3d8b;--b:#ffc53d;--ok:#4ade80;--warn:#ffb020}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100dvh;padding:16px 16px 40px;max-width:560px;margin:0 auto}
+h1{font-size:22px;margin:4px 0 16px;letter-spacing:.02em;display:flex;justify-content:space-between;align-items:center}
+h1 span{background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:16px 0 8px;font-weight:600}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px;min-height:46px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+.primary{background:linear-gradient(90deg,var(--a),var(--b));color:#1a0f1f;border:0;font-weight:800;font-size:20px;width:100%;min-height:64px}
+.link{background:none;border:0;color:var(--mute);padding:6px;min-height:0;text-decoration:underline;font-size:14px}
+input[type=text],select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:8px 13px;min-height:38px;border-radius:999px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+details{margin-bottom:14px}
+summary{cursor:pointer;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-weight:600}
+details[open] summary{border-radius:12px 12px 0 0}
+details .body{border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:4px 14px 16px}
+.hint{color:var(--mute);font-size:13px;margin:6px 0 0}
+#card{margin:14px 0;text-align:center;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+#mystery{font-size:96px;font-weight:800;line-height:1;background:linear-gradient(135deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+#year{font-size:84px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#cover{width:120px;height:120px;border-radius:10px;object-fit:cover;margin-bottom:8px}
+#title{font-size:22px;font-weight:700;overflow-wrap:anywhere}
+#artist{font-size:17px}
+#album{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+#verif{font-size:13px;margin-top:10px;padding:8px 12px;border-radius:10px;border:1px solid var(--line)}
+#verif.ok{color:var(--ok)}#verif.fix{color:var(--b)}#verif.warn{color:var(--warn)}
+#verif a{color:inherit}
+#status{min-height:24px;text-align:center;color:var(--mute);font-size:14px;margin:10px 0}
+#status.err{color:#ff7a7a}
+.ctrl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
+ol{padding-left:20px;margin:8px 0}
+li{margin:8px 0}
+code{background:#0c0914;padding:2px 6px;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1><span>Année Mystère</span><button class="link" id="logout" hidden>Déconnexion</button></h1>
+
+<!-- ───────── Configuration ───────── -->
+<section id="setup" hidden>
+  <div class="panel">
+    <p style="margin-top:0">Le jeu pilote <strong>ton</strong> Spotify (compte Premium requis). Configuration à faire une seule fois&nbsp;:</p>
+    <ol>
+      <li>Va sur <a href="https://developer.spotify.com/dashboard" style="color:var(--b)">developer.spotify.com/dashboard</a> et crée une app (API&nbsp;: <em>Web API</em>).</li>
+      <li>Dans <em>Redirect URIs</em>, ajoute exactement&nbsp;:<br><code id="redir"></code> <button class="link" id="copyRedir">Copier</button></li>
+      <li>Colle le <em>Client ID</em> de l'app ici&nbsp;:</li>
+    </ol>
+    <input type="text" id="cid" placeholder="Client ID" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Client ID Spotify">
+    <p class="hint" id="setupWarn"></p>
+    <button class="primary" id="login" style="margin-top:14px">Se connecter à Spotify</button>
+  </div>
+</section>
+
+<!-- ───────── Jeu ───────── -->
+<section id="game" hidden>
+  <details id="filters">
+    <summary>Filtres <span id="filterSummary" style="color:var(--mute);font-weight:400"></span></summary>
+    <div class="body">
+      <h2>Source</h2>
+      <div class="chips" id="sourceChips">
+        <button data-v="search" aria-pressed="true">Catalogue Spotify</button>
+        <button data-v="playlist" aria-pressed="false">Une de mes playlists</button>
+      </div>
+      <div id="playlistBox" hidden>
+        <input type="text" id="playlistUrl" placeholder="Lien ou ID de la playlist" style="margin-top:10px" aria-label="Lien de la playlist">
+        <p class="hint">Playlists créées par un utilisateur seulement (pas celles éditées par Spotify). Le filtre de genre ne s'applique pas en mode playlist.</p>
+      </div>
+
+      <div id="genreBox">
+        <h2>Genres <span style="text-transform:none;letter-spacing:0">(aucun = tous)</span></h2>
+        <div class="chips" id="genreChips"></div>
+        <input type="text" id="customGenre" placeholder="Autres genres, séparés par des virgules" style="margin-top:10px" aria-label="Autres genres">
+        <h2>Notoriété</h2>
+        <div class="chips" id="depthChips">
+          <button data-v="40">Gros hits</button>
+          <button data-v="150">Connues</button>
+          <button data-v="600">Plus obscures</button>
+        </div>
+      </div>
+
+      <h2>Décennies <span style="text-transform:none;letter-spacing:0">(aucune = toutes)</span></h2>
+      <div class="chips" id="decadeChips"></div>
+
+      <h2>Durée de l'extrait</h2>
+      <div class="chips" id="clipChips">
+        <button data-v="15">15 s</button>
+        <button data-v="30">30 s</button>
+        <button data-v="0">Illimitée</button>
+      </div>
+
+      <h2>Appareil Spotify</h2>
+      <div class="row">
+        <select id="device" aria-label="Appareil Spotify"></select>
+        <button id="refreshDev" style="flex:0 0 auto" aria-label="Actualiser les appareils">↻</button>
+      </div>
+    </div>
+  </details>
+
+  <div class="panel" id="card">
+    <div id="hiddenFace">
+      <div id="mystery">?</div>
+      <div id="hiddenMsg" style="color:var(--mute)">Appuie sur Suivant pour lancer une pièce</div>
+    </div>
+    <div id="shownFace" hidden>
+      <img id="cover" alt="" hidden>
+      <div id="year"></div>
+      <div id="title"></div>
+      <div id="artist"></div>
+      <div id="album"></div>
+      <div id="verif"></div>
+    </div>
+  </div>
+
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <div class="ctrl">
+    <button id="reveal" disabled>Révéler</button>
+    <button id="pause" disabled>Pause</button>
+    <button id="reseek" disabled>Autre moment</button>
+  </div>
+  <button class="primary" id="next">Suivant ▶</button>
+</section>
+
+<script>
+'use strict';
+// ───────── Utilitaires ─────────
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rand = n => Math.floor(Math.random() * n);
+const NOW_YEAR = new Date().getFullYear();
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('am_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('am_' + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem('am_' + k); } catch {} }
+};
+const REDIRECT = location.origin + location.pathname;
+const SCOPES = 'user-modify-playback-state user-read-playback-state playlist-read-private playlist-read-collaborative';
+
+const GENRES = [['Rock','rock'],['Pop','pop'],['Hip-hop','hip hop'],['Country','country'],['Métal','metal'],['Punk','punk'],
+  ['Disco','disco'],['Funk','funk'],['Soul','soul'],['R&B','r&b'],['Reggae','reggae'],['Blues','blues'],['Jazz','jazz'],
+  ['Dance','dance'],['Folk','folk'],['Latin','latin'],['Québécois','quebecois']];
+const DECADES = [1950,1960,1970,1980,1990,2000,2010,2020];
+
+const S = Object.assign({ source:'search', genres:[], custom:'', decades:[], depth:40, clip:30, playlist:'', deviceId:'' }, store.get('settings', {}));
+const R = { cur:null, playing:false, busy:false, played:new Set(), clipTimer:null, playlists:{} };
+const save = () => store.set('settings', S);
+
+// ───────── Authentification (PKCE) ─────────
+async function login() {
+  const cid = $('cid').value.trim();
+  if (!cid) { $('setupWarn').textContent = 'Entre le Client ID de ton app Spotify.'; return; }
+  store.set('cid', cid);
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const ver = Array.from(crypto.getRandomValues(new Uint8Array(64)), b => chars[b % chars.length]).join('');
+  store.set('ver', ver);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver));
+  const chal = btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+    client_id: cid, response_type: 'code', redirect_uri: REDIRECT,
+    code_challenge_method: 'S256', code_challenge: chal, scope: SCOPES });
+}
+async function tokenReq(params) {
+  const r = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: store.get('cid', ''), ...params }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error_description || j.error || 'Authentification refusée'); e.auth = true; throw e; }
+  const old = store.get('tok', {});
+  store.set('tok', { a: j.access_token, r: j.refresh_token || old.r, exp: Date.now() + j.expires_in * 1000 - 60000 });
+}
+async function token() {
+  let t = store.get('tok');
+  if (!t) { const e = new Error('Non connecté'); e.auth = true; throw e; }
+  if (Date.now() > t.exp) { await tokenReq({ grant_type: 'refresh_token', refresh_token: t.r }); t = store.get('tok'); }
+  return t.a;
+}
+async function api(method, path, body, retry = true) {
+  const r = await fetch(path.startsWith('http') ? path : 'https://api.spotify.com/v1' + path, {
+    method, headers: { Authorization: 'Bearer ' + await token(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401 && retry) { const t = store.get('tok'); t.exp = 0; store.set('tok', t); return api(method, path, body, false); }
+  const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch {}
+  if (!r.ok) {
+    const e = new Error(r.status === 429 ? 'Trop de requêtes à Spotify — attends un peu.' : (j?.error?.message || 'Erreur Spotify ' + r.status));
+    e.status = r.status; e.reason = j?.error?.reason; throw e;
+  }
+  return j;
+}
+
+// ───────── Vérification de l'année (MusicBrainz) ─────────
+const KW = /remaster|version|edit|mono|stereo|single|live|feat\.?|with |bonus|deluxe|anniversary|mix|radio|from |original|acoustic|demo|explicit|soundtrack|\b(19|20)\d\d\b/i;
+function cleanTitle(s) {
+  s = s.replace(/\s*[\(\[]([^\)\]]*)[\)\]]/g, (m, inner) => KW.test(inner) ? '' : m);
+  const i = s.indexOf(' - ');
+  if (i > 0 && KW.test(s.slice(i + 3))) s = s.slice(0, i);
+  return s.trim();
+}
+function norm(s) {
+  const n = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '');
+  return n || s.toLowerCase().trim();
+}
+const lq = s => s.replace(/[\\"]/g, '\\$&');
+let mbLast = 0;
+// Retourne la plus ancienne année de première parution connue de MusicBrainz, ou null.
+async function mbYear(t) {
+  const wait = mbLast + 1100 - Date.now();           // limite MusicBrainz : 1 requête/seconde
+  if (wait > 0) await sleep(wait);
+  mbLast = Date.now();
+  const title = cleanTitle(t.name), artist = t.artists[0].name, isrc = t.external_ids?.isrc;
+  let q = `(recording:"${lq(title)}" AND artist:"${lq(artist)}")`;
+  if (isrc) q = `isrc:${isrc} OR ` + q;
+  const r = await fetch('https://musicbrainz.org/ws/2/recording?fmt=json&limit=50&query=' + encodeURIComponent(q));
+  if (!r.ok) throw new Error('MusicBrainz ' + r.status);
+  const j = await r.json(), nt = norm(title), na = norm(artist), years = [];
+  for (const rec of j.recordings || []) {
+    const y = parseInt((rec['first-release-date'] || '').slice(0, 4), 10);
+    if (!y || y < 1900 || y > NOW_YEAR) continue;
+    const byIsrc = isrc && (rec.isrcs || []).includes(isrc);
+    const byName = norm(cleanTitle(rec.title || '')) === nt && (rec['artist-credit'] || []).some(a => {
+      const n = norm(a.name || a.artist?.name || '');
+      return n && (n === na || (n.length > 3 && na.length > 3 && (n.includes(na) || na.includes(n))));
+    });
+    if (byIsrc || byName) years.push(y);
+  }
+  return years.length ? Math.min(...years) : null;
+}
+
+// ───────── Choix d'une pièce ─────────
+const JUNK = /karaoke|tribute|made famous|originally performed|in the style of|backing track/i;
+const spYear = t => parseInt(t.album.release_date.slice(0, 4), 10);
+const usable = t => t && t.type === 'track' && !t.is_local && t.uri && t.album?.release_date && t.artists?.length
+  && !R.played.has(t.id) && !JUNK.test(t.name + ' ' + t.album.name + ' ' + t.artists[0].name);
+const genrePool = () => S.genres.concat(S.custom.split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
+function randomYear() {
+  const d = S.decades.length ? S.decades[rand(S.decades.length)] : null;
+  const lo = d ?? 1950, hi = Math.min(d != null ? d + 9 : NOW_YEAR, NOW_YEAR);
+  return lo + rand(hi - lo + 1);
+}
+async function fromSearch() {
+  const pool = genrePool(), g = pool.length ? pool[rand(pool.length)] : null;
+  const q = (g ? `genre:"${g.replace(/"/g, '')}" ` : '') + 'year:' + randomYear();
+  for (const offset of [rand(Math.min(S.depth, 990)), 0]) {
+    const j = await api('GET', '/search?' + new URLSearchParams({ q, type: 'track', limit: 10, offset }));
+    const items = (j?.tracks?.items || []).filter(usable);
+    if (items.length) return items[rand(items.length)];
+    if (offset === 0) break;
+  }
+  return null;
+}
+function playlistId() {
+  const m = S.playlist.match(/playlist[\/:]([A-Za-z0-9]+)/) || S.playlist.trim().match(/^([A-Za-z0-9]{16,})$/);
+  return m ? m[1] : null;
+}
+async function fromPlaylist() {
+  const id = playlistId();
+  if (!id) throw new Error('Colle le lien de ta playlist dans les filtres.');
+  if (!R.playlists[id]) {
+    setStatus('Chargement de la playlist…');
+    const all = []; let path = `/playlists/${id}/items?limit=100`;
+    while (path && all.length < 3000) {
+      const j = await api('GET', path);
+      for (const it of j.items || []) { const tr = it.item || it.track; if (tr && tr.type === 'track' && !tr.is_local && tr.album?.release_date) all.push(tr); }
+      path = j.next;
+    }
+    R.playlists[id] = all;
+  }
+  // La vraie année est toujours ≤ celle de Spotify : on écarte d'avance ce qui est trop ancien.
+  const minDec = S.decades.length ? Math.min(...S.decades) : 0;
+  const pool = R.playlists[id].filter(t => usable(t) && spYear(t) >= minDec);
+  return pool.length ? pool[rand(pool.length)] : null;
+}
+
+// ───────── Lecture ─────────
+async function loadDevices() {
+  const list = ((await api('GET', '/me/player/devices'))?.devices || []).filter(d => !d.is_restricted && d.id);
+  const sel = $('device'); sel.textContent = '';
+  for (const d of list) { const o = document.createElement('option'); o.value = d.id; o.textContent = d.name + (d.is_active ? ' (actif)' : ''); sel.append(o); }
+  if (!list.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'Aucun appareil détecté'; sel.append(o); S.deviceId = ''; return null; }
+  const pick = list.find(d => d.id === S.deviceId) || list.find(d => d.is_active) || list[0];
+  sel.value = S.deviceId = pick.id; save();
+  return pick.id;
+}
+const randomPos = t => Math.max(0, Math.floor(t.duration_ms * (0.15 + Math.random() * 0.5)));
+async function playAt(t, pos) {
+  const dev = await loadDevices();
+  if (!dev) throw new Error('Aucun appareil Spotify actif. Ouvre Spotify, lance n\'importe quelle pièce une seconde, puis réessaie.');
+  await api('PUT', '/me/player/play?device_id=' + encodeURIComponent(dev), { uris: [t.uri], position_ms: pos });
+  R.playing = true; $('pause').textContent = 'Pause';
+  clearTimeout(R.clipTimer);
+  if (S.clip > 0) R.clipTimer = setTimeout(() => pause().catch(() => {}), S.clip * 1000);
+}
+async function pause() {
+  clearTimeout(R.clipTimer);
+  await api('PUT', '/me/player/pause' + (S.deviceId ? '?device_id=' + encodeURIComponent(S.deviceId) : ''));
+  R.playing = false; $('pause').textContent = 'Reprendre';
+}
+async function resume() {
+  await api('PUT', '/me/player/play' + (S.deviceId ? '?device_id=' + encodeURIComponent(S.deviceId) : ''));
+  R.playing = true; $('pause').textContent = 'Pause';
+}
+
+// ───────── Déroulement d'une manche ─────────
+function setStatus(msg, err) { $('status').textContent = msg || ''; $('status').className = err ? 'err' : ''; }
+function setBusy(b) { R.busy = b; $('next').disabled = b; for (const id of ['reveal', 'pause', 'reseek']) $(id).disabled = b || !R.cur; }
+function fail(e) {
+  if (e.auth) { store.del('tok'); showView(); $('setupWarn').textContent = 'Session expirée : ' + e.message; return; }
+  let m = e.message;
+  if (e.reason === 'PREMIUM_REQUIRED' || /premium/i.test(m)) m = 'Spotify Premium est requis pour contrôler la lecture.';
+  else if (e.status === 404 && /device/i.test(m)) m = 'Appareil Spotify introuvable. Ouvre Spotify sur ton appareil puis réessaie.';
+  setStatus(m, true);
+}
+async function next() {
+  if (R.busy) return;
+  setBusy(true); clearTimeout(R.clipTimer);
+  $('shownFace').hidden = true; $('hiddenFace').hidden = false;
+  $('hiddenMsg').textContent = 'Recherche d\'une pièce…'; setStatus('');
+  try {
+    let pick = null;
+    for (let i = 0; i < 6; i++) {
+      const t = S.source === 'playlist' ? await fromPlaylist() : await fromSearch();
+      if (!t) continue;
+      R.played.add(t.id);
+      const sy = spYear(t); let mb = null, mbErr = false;
+      try { mb = await mbYear(t); } catch { mbErr = true; }
+      const year = mb ? Math.min(mb, sy) : sy;
+      pick = { t, sy, mb, mbErr, year };
+      // On respecte le filtre de décennie sur l'année vérifiée, pas sur celle de Spotify.
+      if (!S.decades.length || S.decades.includes(Math.floor(year / 10) * 10)) break;
+    }
+    if (!pick) throw new Error('Aucune pièce trouvée avec ces filtres. Élargis les genres ou les décennies.');
+    await playAt(pick.t, randomPos(pick.t));
+    R.cur = pick;
+    $('hiddenMsg').textContent = 'En quelle année est sortie cette pièce ?';
+  } catch (e) { $('hiddenMsg').textContent = 'Appuie sur Suivant pour réessayer'; fail(e); }
+  setBusy(false);
+}
+function reveal() {
+  const c = R.cur; if (!c) return;
+  const img = c.t.album.images?.[1] || c.t.album.images?.[0];
+  $('cover').hidden = !img; if (img) $('cover').src = img.url;
+  $('year').textContent = c.year;
+  $('title').textContent = c.t.name;
+  $('artist').textContent = c.t.artists.map(a => a.name).join(', ');
+  $('album').textContent = 'Album : ' + c.t.album.name + (c.t.album.album_type === 'compilation' ? ' (compilation)' : '');
+  const v = $('verif'); v.textContent = '';
+  if (c.mb == null) {
+    v.className = 'warn';
+    v.append((c.mbErr ? '⚠ MusicBrainz injoignable' : '⚠ Introuvable sur MusicBrainz') + ' — année Spotify non vérifiée. ');
+    const a = document.createElement('a'); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Vérifier';
+    a.href = 'https://musicbrainz.org/search?type=recording&query=' + encodeURIComponent(cleanTitle(c.t.name) + ' ' + c.t.artists[0].name);
+    v.append(a);
+  } else if (c.mb < c.sy) {
+    v.className = 'fix'; v.textContent = `Année corrigée : Spotify indique ${c.sy} (réédition ou compilation), première parution en ${c.mb} selon MusicBrainz.`;
+  } else if (c.mb === c.sy) {
+    v.className = 'ok'; v.textContent = `✓ Année confirmée par MusicBrainz (${c.sy}).`;
+  } else {
+    v.className = 'ok'; v.textContent = `✓ Spotify : ${c.sy} · MusicBrainz : ${c.mb} — la plus ancienne est retenue.`;
+  }
+  $('hiddenFace').hidden = true; $('shownFace').hidden = false;
+}
+
+// ───────── Interface ─────────
+function chipGroup(el, isOn, onTap) {
+  const paint = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', isOn(b.dataset.v)));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; onTap(b.dataset.v); save(); paint(); summary(); });
+  paint();
+}
+const toggle = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); };
+function summary() {
+  const g = S.source === 'playlist' ? 'playlist' : (genrePool().length ? genrePool().join(', ') : 'tous genres');
+  const d = S.decades.length ? S.decades.slice().sort().map(x => x + 's').join(', ') : 'toutes décennies';
+  $('filterSummary').textContent = '— ' + g + ' · ' + d;
+  $('playlistBox').hidden = S.source !== 'playlist';
+  $('genreBox').hidden = S.source === 'playlist';
+}
+function showView() {
+  const logged = !!store.get('tok');
+  $('setup').hidden = logged; $('game').hidden = !logged; $('logout').hidden = !logged;
+  if (logged) loadDevices().catch(fail);
+}
+function init() {
+  $('redir').textContent = REDIRECT;
+  $('cid').value = store.get('cid', '');
+  if (location.protocol === 'file:' || !crypto.subtle)
+    $('setupWarn').textContent = 'Cette page doit être servie en HTTPS (ou sur http://127.0.0.1) pour que la connexion Spotify fonctionne.';
+  $('genreChips').append(...GENRES.map(([label, v]) => Object.assign(document.createElement('button'), { textContent: label, })).map((b, i) => (b.dataset.v = GENRES[i][1], b)));
+  $('decadeChips').append(...DECADES.map(d => { const b = document.createElement('button'); b.textContent = d + 's'; b.dataset.v = d; return b; }));
+  chipGroup($('sourceChips'), v => S.source === v, v => S.source = v);
+  chipGroup($('genreChips'), v => S.genres.includes(v), v => toggle(S.genres, v));
+  chipGroup($('decadeChips'), v => S.decades.includes(+v), v => toggle(S.decades, +v));
+  chipGroup($('depthChips'), v => S.depth === +v, v => S.depth = +v);
+  chipGroup($('clipChips'), v => S.clip === +v, v => S.clip = +v);
+  $('customGenre').value = S.custom; $('playlistUrl').value = S.playlist;
+  $('customGenre').addEventListener('input', e => { S.custom = e.target.value; save(); summary(); });
+  $('playlistUrl').addEventListener('input', e => { S.playlist = e.target.value; save(); });
+  $('device').addEventListener('change', e => { S.deviceId = e.target.value; save(); });
+  $('refreshDev').addEventListener('click', () => loadDevices().catch(fail));
+  $('copyRedir').addEventListener('click', () => navigator.clipboard?.writeText(REDIRECT).then(() => $('copyRedir').textContent = 'Copié ✓').catch(() => {}));
+  $('login').addEventListener('click', () => login().catch(e => $('setupWarn').textContent = e.message));
+  $('logout').addEventListener('click', () => { store.del('tok'); showView(); });
+  $('next').addEventListener('click', next);
+  $('reveal').addEventListener('click', reveal);
+  $('pause').addEventListener('click', () => (R.playing ? pause() : resume()).catch(fail));
+  $('reseek').addEventListener('click', () => { if (R.cur) playAt(R.cur.t, randomPos(R.cur.t)).catch(fail); });
+  summary();
+}
+(async () => {
+  init();
+  const p = new URLSearchParams(location.search);
+  if (p.get('code')) {
+    try { await tokenReq({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: REDIRECT, code_verifier: store.get('ver', '') }); }
+    catch (e) { $('setupWarn').textContent = 'Connexion échouée : ' + e.message; }
+    history.replaceState(null, '', REDIRECT);
+  } else if (p.get('error')) {
+    $('setupWarn').textContent = 'Connexion refusée par Spotify (' + p.get('error') + ').';
+    history.replaceState(null, '', REDIRECT);
+  }
+  showView();
+})();
+</script>
+</body>
+</html>
